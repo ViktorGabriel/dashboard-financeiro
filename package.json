@@ -1,9 +1,10 @@
 {
-  "name": "node-blue-boilerplate",
+  "name": "dashboard-financeiro-api",
   "version": "1.0.0",
-  "description": "",
+  "description": "API RESTful para controle financeiro pessoal com autenticação JWT e Prisma ORM",
   "main": "index.js",
   "scripts": {
+    "test": "vitest run",
     "dist": "tsup src",
     "start:dev": "tsx --env-file=.env src/server.ts",
     "start:watch": "tsx watch --env-file=.env  src/server.ts",

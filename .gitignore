@@ -2,6 +2,11 @@ node_modules/
 
 /src/generated/prisma
 
+# Environment variables
+.env
+.env.local
+.env.*.local
+
 # SQLite databases
 *.db
 *.db-journal
@@ -9,6 +14,8 @@ dev.db
 
 # Agent skills artifacts
 .agents/
+.agent/
 .claude/
 .windsurf/
 skills-lock.json
+*skill*.md
