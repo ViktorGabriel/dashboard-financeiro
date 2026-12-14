@@ -1,58 +1,42 @@
-import { CreateTransactionDTO, FilterTransactionsDTO, Transaction } from "../domain/transaction";
-import { ITransactionRepository } from "./transaction-repository";
+import { randomUUID } from 'node:crypto';
+import { CreateTransactionDTO, FilterTransactionsDTO, Transaction } from '../domain/transaction';
+import { ITransactionRepository } from './i-transaction-repository';
 
-export class inMemoryTransactionRepository implements ITransactionRepository {
-    private transactions: Transaction[] = [];
+/**
+ * Implementação em memória usada em testes. Replica a semântica do repositório Prisma
+ * (filtro de categoria exato, intervalo de datas inclusivo, ordenação por data desc).
+ * O relógio é injetável para permitir testes com datas determinísticas.
+ */
+export class InMemoryTransactionRepository implements ITransactionRepository {
+    private readonly transactions: Transaction[] = [];
 
-    async create(dto: CreateTransactionDTO) {
-        const newTransaction: Transaction = {
-            id: crypto.randomUUID(),
+    constructor(private readonly clock: () => Date = () => new Date()) {}
+
+    async create(dto: CreateTransactionDTO): Promise<Transaction> {
+        const transaction: Transaction = {
+            id: randomUUID(),
             title: dto.description,
             amount: dto.amount,
             type: dto.type,
             category: dto.category,
             userId: dto.userId,
-            createdAt: new Date(),
+            createdAt: this.clock(),
         };
 
-        this.transactions.push(newTransaction);
-        return newTransaction;
+        this.transactions.push(transaction);
+        return { ...transaction };
     }
 
-    async findAll(filter?: FilterTransactionsDTO) {
-        let result = [...this.transactions];
+    async findAll(filter: FilterTransactionsDTO = {}): Promise<Transaction[]> {
+        const { userId, type, category, startDate, endDate } = filter;
 
-        if (filter?.userId) {
-            result = result.filter(t => t.userId === filter.userId);
-        }
-        if (filter?.type) {
-            result = result.filter(t => t.type === filter.type);
-        }
-        if (filter?.category) {
-            result = result.filter(t => t.category.toLowerCase() === filter.category!.toLowerCase());
-        }
-        if (filter?.startDate) {
-            result = result.filter(t => t.createdAt >= filter.startDate!);
-        }
-        if (filter?.endDate) {
-            result = result.filter(t => t.createdAt <= filter.endDate!);
-        }
-
-        return result;
-    }
-
-    async getSummary() {
-        let incomes = 0;
-        let expenses = 0;
-
-        for (const transaction of this.transactions) {
-            if (transaction.type === 'INCOME') {
-                incomes += transaction.amount;
-            } else if (transaction.type === 'EXPENSE') {
-                expenses += transaction.amount;
-            }
-        }
-
-        return { incomes, expenses, balance: incomes - expenses };
+        return this.transactions
+            .filter((t) => (userId === undefined || t.userId === userId)
+                && (type === undefined || t.type === type)
+                && (category === undefined || t.category === category)
+                && (startDate === undefined || t.createdAt >= startDate)
+                && (endDate === undefined || t.createdAt <= endDate))
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .map((t) => ({ ...t }));
     }
 }
