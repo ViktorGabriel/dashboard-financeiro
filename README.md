@@ -65,18 +65,30 @@ Uma aplicação **Fullstack moderna e de alto padrão para gestão e inteligênc
   - **Fluxo de Caixa Mensal (BarChart)**: Comparativo mês a mês de receitas vs despesas com cantos arredondados e *Custom Dark Tooltips*.
   - **Distribuição por Categorias (DonutChart)**: Percentual de saídas com paleta balanceada e legendas com cálculo percentual dinâmico.
 - **💳 Tabela de Histórico de Transações**:
-  - Filtros dinâmicos simultâneos por **Tipo** (Receitas/Despesas) e **Categoria**.
-  - Linhas com espaçamento respirado, badges elegantes e microinterações táteis no hover.
+  - Filtros combináveis por **Tipo**, **Categoria**, **Período** (data inicial/final) e **busca textual** (ignora acentos e maiúsculas).
+  - Rodapé com contagem e totais (receitas, despesas e saldo) do recorte filtrado.
+- **📤 Exportação de Dados (CSV e JSON)**:
+  - Exporta exatamente as transações visíveis, respeitando os filtros ativos.
+  - **CSV** pronto para Excel/LibreOffice em pt-BR: delimitador `;`, vírgula decimal, BOM UTF-8, CRLF, despesas com valor negativo e proteção contra *CSV injection*.
+  - **JSON** estruturado com metadados (`exportedAt`, filtros aplicados), totais e valores em centavos e em reais.
+- **🎯 Simulador de Metas Financeiras**:
+  - Calcula em quantos meses a meta é atingida com **juros compostos** (taxa anual convertida em mensal equivalente) e aportes mensais.
+  - Pré-preenchido com o **saldo atual** e a **economia média mensal** reais do usuário (atualizados até o usuário editar os campos).
+  - Informa a data prevista, total aportado, rendimentos e, dado um **prazo desejado**, o **aporte mensal necessário**.
+  - Gráfico de projeção do patrimônio com linha de referência da meta.
 - **➕ Modal de Nova Transação**:
-  - Abertura suave com *backdrop-blur* e seletor segmentado moderno (*segmented controls*) entre Receita e Despesa.
-- **🔐 Autenticação Completa**: Telas de Login e Cadastro com validação e persistência do token JWT no `localStorage`.
+  - Diálogo acessível (`<dialog>`, fecha com Esc), seletor segmentado Receita/Despesa e sugestão de categorias existentes.
+  - Aceita valores no formato brasileiro (`1.234,56`) ou internacional (`1,234.56`), convertidos para centavos sem ponto flutuante.
+- **🔐 Autenticação Completa**: Telas de Login e Cadastro com validação, persistência do token JWT no `localStorage` e logout automático quando o token expira (HTTP 401).
+- **♿ Acessibilidade**: Labels associados a todos os campos, elementos semânticos (`<dialog>`, `<progress>`, `<figure>`, `<search>`) e descrição textual dos gráficos para leitores de tela.
 
 ### ⚙️ Backend (Node.js + Express + Prisma)
 - **🛡️ Segurança e Multi-usuário**: Hash seguro de senhas com **Bcryptjs**, autenticação stateless com **JWT** e isolamento estrito de dados por `userId`.
 - **🗄️ Persistência Relacional**: Modelagem e migrações relacionais com **Prisma ORM** e adapter de alto desempenho **better-sqlite3**.
-- **🎯 Regras de Negócio Isoladas**: Casos de uso (Use Cases) desacoplados da camada HTTP e de infraestrutura.
-- **🌐 Suporte a CORS**: Integração nativa habilitada para comunicação segura com o frontend.
-- **🧪 Testes Unitários**: Cobertura das regras de validação e cálculos com **Vitest**.
+- **🎯 Regras de Negócio Isoladas**: Cálculos financeiros puros, validação de entrada e casos de uso desacoplados da camada HTTP (`createApp()` com injeção de dependências).
+- **✅ Validação e Erros Consistentes**: Corpo e query string validados; respostas `400`/`401`/`404`/`409` com mensagem clara e `500` genérico (sem vazar detalhes internos).
+- **🌐 CORS Configurável**: Origens permitidas via variável `CORS_ORIGIN`.
+- **🧪 Testes Unitários e de Integração**: Cálculos, validação, autenticação, API HTTP completa (Supertest) e repositórios Prisma contra um banco SQLite real migrado.
 
 ---
 
@@ -89,6 +101,7 @@ Uma aplicação **Fullstack moderna e de alto padrão para gestão e inteligênc
 - **[Recharts](https://recharts.org/)**: Visualização de dados declarativa e customizada.
 - **[Lucide React](https://lucide.dev/)**: Ícones vetoriais elegantes e consistentes.
 - **[Axios](https://axios-http.com/)**: Cliente HTTP com interceptors automáticos de Bearer Token.
+- **[Vitest](https://vitest.dev/)** + **[Testing Library](https://testing-library.com/)**: Testes de componentes e integração em jsdom.
 
 ### Backend
 - **[Node.js](https://nodejs.org/)** & **[TypeScript](https://www.typescriptlang.org/)**: Runtime e tipagem estática ponta a ponta.
@@ -98,7 +111,8 @@ Uma aplicação **Fullstack moderna e de alto padrão para gestão e inteligênc
 - **[Bcryptjs](https://github.com/dcodeIO/bcrypt.js)**: Criptografia e hashing seguro de senhas.
 - **[JSON Web Tokens (JWT)](https://jwt.io/)**: Emissão e validação de tokens de acesso.
 - **[CORS](https://github.com/expressjs/cors)**: Middleware para Cross-Origin Resource Sharing.
-- **[Vitest](https://vitest.dev/)**: Testes unitários com feedback instantâneo.
+- **[Vitest](https://vitest.dev/)** & **[Supertest](https://github.com/ladjs/supertest)**: Testes unitários e de integração HTTP.
+- **[Oxlint](https://oxc.rs/)**: Lint rápido com `no-explicit-any` como erro.
 
 ---
 
@@ -106,7 +120,7 @@ Uma aplicação **Fullstack moderna e de alto padrão para gestão e inteligênc
 
 Certifique-se de ter instalado em sua máquina:
 
-- **[Node.js](https://nodejs.org/)** (`v18.x` ou superior, recomendado `v20.x` LTS)
+- **[Node.js](https://nodejs.org/)** (`v20.x` ou superior, recomendado `v22.x` LTS)
 - **[npm](https://www.npmjs.com/)** ou **[pnpm](https://pnpm.io/)** / **[yarn](https://yarnpkg.com/)**
 - **[Git](https://git-scm.com/)**
 
@@ -132,11 +146,16 @@ npm install
 
 #### b) Configurar as variáveis de ambiente:
 Crie um arquivo `.env` na raiz do projeto:
-```env
-PORT=3000
-DATABASE_URL="file:./dev.db"
-JWT_SECRET="sua_chave_secreta_jwt_super_segura"
+```bash
+cp .env.example .env
 ```
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `PORT` | não (padrão `3000`) | Porta HTTP da API |
+| `DATABASE_URL` | não (padrão `file:./dev.db`) | Caminho do banco SQLite |
+| `JWT_SECRET` | **sim em produção** | Segredo de assinatura dos tokens. Sem ele, a API se recusa a iniciar com `NODE_ENV=production` |
+| `CORS_ORIGIN` | não (padrão `*`) | Origens permitidas, separadas por vírgula (ex.: `http://localhost:5173`) |
 
 #### c) Executar as migrações do banco de dados:
 ```bash
@@ -146,10 +165,11 @@ npx prisma migrate dev
 #### d) Iniciar o servidor backend:
 ```bash
 # Modo desenvolvimento com hot-reload:
-npm run start:watch
+npm run dev
 
-# Ou modo desenvolvimento padrão:
-npm run start:dev
+# Build e execução de produção:
+npm run build
+npm start
 ```
 > O backend iniciará em: `http://localhost:3000`
 
@@ -164,17 +184,26 @@ cd frontend
 npm install
 npm run dev
 ```
-> O frontend iniciará em: `http://localhost:5173`
+> O frontend iniciará em: `http://localhost:5173`. Para apontar para outra API, defina `VITE_API_URL` (veja `frontend/.env.example`).
 
 ---
 
-### 4. Executar os Testes Unitários
+### 4. Qualidade: lint, testes e build
 
-No terminal da raiz do projeto:
+| Comando | Backend (raiz) | Frontend (`frontend/`) |
+|---|---|---|
+| Lint (falha com avisos) | `npm run lint` | `npm run lint` |
+| Typecheck | `npm run typecheck` | `npm run typecheck` |
+| Testes | `npm test` | `npm test` |
+| Testes com cobertura | `npm run test:coverage` | `npm run test:coverage` |
+| Build de produção | `npm run build` | `npm run build` |
+| Tudo (lint + types + testes) | `npm run check` | `npm run check` |
 
-```bash
-npx vitest run
-```
+O pipeline de CI (`.github/workflows/ci.yml`) executa todas essas etapas para os dois projetos.
+
+**O que é testado:**
+- **Backend** — cálculos financeiros (resumo, fluxo de caixa, distribuição por categoria), validação de entrada, filtros (tipo, categoria, período inclusivo), autenticação/JWT, configuração, API HTTP ponta a ponta com isolamento entre usuários, e repositórios Prisma num SQLite real com as migrações do projeto.
+- **Frontend** — parsing de moeda, filtros, exportação CSV/JSON, fórmulas do simulador (validadas contra a fórmula do valor futuro), serviços e interceptors HTTP, hook de dados, renderização de todos os componentes e fluxos completos (cadastro → dashboard → nova transação → logout) contra um backend simulado.
 
 ---
 
@@ -182,65 +211,57 @@ npx vitest run
 
 ```text
 dashboard-financeiro/
-├── docs/                               # Documentação e capturas de tela
-│   └── screenshots/                    # Imagens do Dashboard e Auth
-│       ├── dashboard-preview.jpg
-│       └── login-preview.jpg
-│
+├── .github/workflows/ci.yml            # Lint, typecheck, testes e build (API e frontend)
+├── docs/screenshots/                   # Capturas de tela
 ├── prisma/
 │   ├── migrations/                     # Histórico de migrações SQL do banco
 │   └── schema.prisma                   # Modelos de dados (User, Transaction)
 │
 ├── src/                                # BACKEND (API Express)
-│   ├── domain/                         # Entidades, DTOs e Interfaces de Domínio
+│   ├── config/env.ts                   # Leitura e validação das variáveis de ambiente
+│   ├── domain/
 │   │   ├── analytics.ts                # Contratos de CashFlowPoint e CategoryBreakdown
-│   │   ├── transaction.ts              # Entidade Transaction e DTOs de filtro e criação
-│   │   └── user.ts                     # Entidade User e DTOs de autenticação
-│   ├── middlewares/                    # Interceptadores Express
-│   │   └── ensure-authenticated.ts     # Validação de token Bearer JWT e injeção de userId
-│   ├── repositories/                   # Abstração de Acesso a Dados
-│   │   ├── i-transaction-repository.ts
-│   │   ├── transaction-repository.ts
-│   │   ├── in-memory-transaction-repository.ts # Repositório mock para testes unitários
-│   │   ├── prisma-transaction-repository.ts    # Repositório persistido com Prisma ORM
-│   │   ├── i-user-repository.ts
-│   │   └── prisma-user-repository.ts
-│   ├── use-cases/                      # Regras de Negócio da Aplicação
-│   │   ├── authenticate-user.ts        # Validação de credenciais e geração de JWT
-│   │   ├── create-transaction.ts       # Validações financeiras e criação de transação
-│   │   ├── get-cash-flow.ts            # Agrupamento temporal do fluxo de caixa mensal
-│   │   ├── get-category-breakdown.ts   # Cálculo percentual e ordenação por categoria
-│   │   ├── get-summary.ts              # Totalizador consolidado (receitas, despesas, saldo)
-│   │   └── register-user.ts            # Registro de usuário com hashing bcrypt
-│   ├── tests/                          # Testes unitários
-│   │   └── get-summary.spec.ts
-│   └── server.ts                       # Setup do Express, middlewares, CORS e rotas
+│   │   ├── errors.ts                   # AppError, ValidationError, UnauthorizedError, ConflictError
+│   │   ├── financial-calculations.ts   # Cálculos puros: resumo, fluxo de caixa e categorias
+│   │   ├── transaction.ts              # Entidade Transaction e DTOs
+│   │   ├── user.ts                     # Entidade User e DTOs de autenticação
+│   │   └── validation.ts               # Validação de corpo e filtros de query string
+│   ├── http/app.ts                     # createApp(): rotas, middlewares e injeção de dependências
+│   ├── lib/prisma.ts                   # Fábrica do PrismaClient (adapter better-sqlite3)
+│   ├── middlewares/
+│   │   ├── ensure-authenticated.ts     # Validação do Bearer JWT e injeção de req.userId
+│   │   └── error-handler.ts            # Tratamento centralizado de erros e 404
+│   ├── repositories/                   # Interfaces + implementações Prisma e em memória
+│   ├── use-cases/                      # Casos de uso (criar/listar transações, resumo, analytics, auth)
+│   ├── tests/
+│   │   ├── unit/                       # Cálculos, validação, auth, config, repositório em memória
+│   │   └── integration/                # API HTTP (Supertest) e repositórios Prisma com SQLite real
+│   └── server.ts                       # Composição: config + Prisma + createApp().listen()
 │
 ├── frontend/                           # FRONTEND (React SPA + Vite)
-│   ├── src/
-│   │   ├── components/                 # Componentes Visuais do Dashboard
-│   │   │   ├── Header.tsx              # Barra de navegação com glassmorphism e ações
-│   │   │   ├── SummaryCards.tsx        # Signature Hero Card e Cards de Apoio
-│   │   │   ├── CashFlowChart.tsx       # Gráfico de barras com Tooltip Dark Customizado
-│   │   │   ├── CategoryPieChart.tsx    # Gráfico Donut de categorias com Recharts
-│   │   │   ├── TransactionTable.tsx    # Tabela de extrato com filtros interativos
-│   │   │   └── NewTransactionModal.tsx # Modal com segmented control e backdrop-blur
-│   │   ├── contexts/
-│   │   │   └── AuthContext.tsx         # Gerenciamento de estado de login, user e token
-│   │   ├── pages/
-│   │   │   ├── Login.tsx               # Tela de Login com nova identidade
-│   │   │   └── Register.tsx            # Tela de Cadastro
-│   │   ├── services/
-│   │   │   └── api.ts                  # Instância Axios com interceptor de autenticação
-│   │   ├── utils/
-│   │   │   └── formatters.ts           # Formatadores de moeda (BRL) e datas (PT-BR)
-│   │   ├── App.tsx                     # Layout principal e roteamento condicional
-│   │   ├── index.css                   # Fontes (Plus Jakarta Sans), tabular-nums e Tailwind
-│   │   └── main.tsx                    # Ponto de entrada React
-│   ├── package.json
-│   └── vite.config.ts
+│   └── src/
+│       ├── components/
+│       │   ├── ui/                     # Panel, TextField, Alert, EmptyState, ThemeToggle, ChartTooltip
+│       │   ├── SummaryCards.tsx        # Signature Hero Card e cards de receitas/despesas
+│       │   ├── CashFlowChart.tsx       # Gráfico de barras do fluxo de caixa
+│       │   ├── CategoryPieChart.tsx    # Donut de despesas por categoria
+│       │   ├── GoalSimulator.tsx       # Simulador de metas financeiras
+│       │   ├── TransactionsPanel.tsx   # Orquestra filtros, exportação e tabela
+│       │   ├── TransactionFiltersBar.tsx
+│       │   ├── TransactionTable.tsx
+│       │   ├── ExportMenu.tsx          # Botões de exportação CSV/JSON
+│       │   ├── NewTransactionModal.tsx
+│       │   ├── AuthLayout.tsx          # Layout compartilhado de Login/Cadastro
+│       │   └── Header.tsx
+│       ├── contexts/                   # AuthProvider e ThemeProvider
+│       ├── hooks/                      # useAuth, useTheme, useDashboardData
+│       ├── pages/                      # Dashboard, Login, Register
+│       ├── services/                   # api (axios + interceptors), session, authService, financeService
+│       ├── types/                      # Tipos compartilhados (finance, auth)
+│       ├── utils/                      # formatters, currency, transactionFilters, exportData, goalSimulator
+│       ├── test/                       # Setup do Vitest e utilitários de teste
+│       └── App.tsx
 │
-├── frontend_desing_skill.md            # Diretrizes de design e padrões visuais do projeto
 ├── package.json
 ├── tsconfig.json
 └── README.md
@@ -252,10 +273,15 @@ dashboard-financeiro/
 
 > 💡 **Nota sobre valores:** Todos os valores monetários (`amount`, `incomes`, `expenses`, `balance`, `total`) são trafegados e salvos em **centavos** (ex: R$ 250,00 = `25000`) para garantir precisão decimal exata.
 
+> ⚠️ **Erros:** todas as respostas de erro têm o formato `{ "message": "..." }`. Status usados: `400` (validação ou JSON malformado), `401` (token ausente/inválido ou credenciais inválidas), `404` (rota inexistente), `409` (e-mail já cadastrado) e `500` (erro interno, sem detalhes).
+
+#### `GET /health`
+Verificação de disponibilidade (pública). Resposta: `{ "status": "ok" }`.
+
 ### 🔐 1. Autenticação (Rotas Públicas)
 
 #### `POST /auth/register`
-Cadastra um novo usuário no sistema.
+Cadastra um novo usuário no sistema. Regras: nome obrigatório (até 80 caracteres), e-mail válido (normalizado para minúsculas) e senha com no mínimo 6 caracteres.
 
 **Request Body:**
 ```json
@@ -307,7 +333,7 @@ Autentica o usuário e retorna o token JWT de acesso.
 ### 💳 2. Transações (Requer Header `Authorization: Bearer <TOKEN>`)
 
 #### `POST /transactions`
-Cadastra uma nova transação para o usuário logado.
+Cadastra uma nova transação para o usuário logado. Regras: `description` obrigatória (até 120 caracteres), `amount` inteiro positivo em centavos, `type` igual a `INCOME` ou `EXPENSE` e `category` opcional (padrão `Geral`, até 40 caracteres). O usuário é sempre o do token: um `userId` no corpo é ignorado.
 
 **Request Body:**
 ```json
@@ -339,7 +365,9 @@ Lista as transações do usuário logado com suporte a filtros via query params:
 - `?type=INCOME` ou `?type=EXPENSE`
 - `?category=Alimentação`
 - `?startDate=2026-08-01`
-- `?endDate=2026-08-31`
+- `?endDate=2026-08-31` (datas sem horário cobrem o **dia inteiro**, em UTC)
+
+Os resultados vêm ordenados da transação mais recente para a mais antiga. Os mesmos filtros são aceitos por `GET /summary`, `GET /dashboard/cash-flow` e `GET /dashboard/categories`. Filtros inválidos (tipo desconhecido, data inválida ou intervalo invertido) retornam `400`.
 
 **Exemplo de Requisição:**
 ```http

@@ -1,59 +1,40 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import { api } from '../services/api';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-}
-
-interface AuthContextData {
-  user: User | null;
-  isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextData>({} as AuthContextData);
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { setUnauthorizedHandler } from '../services/api';
+import { loginRequest, registerRequest } from '../services/authService';
+import { clearSession, getStoredUser, saveSession } from '../services/session';
+import type { AuthUser } from '../types/auth';
+import { AuthContext, type AuthContextValue } from './auth-context';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  // Inicialização preguiçosa: lê a sessão uma única vez, sem setState em efeito.
+  const [user, setUser] = useState<AuthUser | null>(getStoredUser);
 
-  useEffect(() => {
-    const storedToken = localStorage.getItem('@dashboard:token');
-    const storedUser = localStorage.getItem('@dashboard:user');
-    if (storedToken && storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
+  const logout = useCallback(() => {
+    clearSession();
+    setUser(null);
   }, []);
 
-  async function login(email: string, password: string) {
-    const response = await api.post('/auth/login', { email, password });
-    const { token, user } = response.data;
-    localStorage.setItem('@dashboard:token', token);
-    localStorage.setItem('@dashboard:user', JSON.stringify(user));
-    setUser(user);
-  }
+  const login = useCallback(async (email: string, password: string) => {
+    const { token, user: authenticated } = await loginRequest(email, password);
+    saveSession(token, authenticated);
+    setUser(authenticated);
+  }, []);
 
-  async function register(name: string, email: string, password: string) {
-    await api.post('/auth/register', { name, email, password });
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    await registerRequest(name, email, password);
     await login(email, password);
-  }
+  }, [login]);
 
-  function logout() {
-    localStorage.removeItem('@dashboard:token');
-    localStorage.removeItem('@dashboard:user');
-    setUser(null);
-  }
+  // Token expirado ou inválido em qualquer rota protegida encerra a sessão.
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
 
-  return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, register, logout }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthContextValue>(
+    () => ({ user, isAuthenticated: user !== null, login, register, logout }),
+    [user, login, register, logout],
   );
-}
 
-export function useAuth() {
-  return useContext(AuthContext);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
