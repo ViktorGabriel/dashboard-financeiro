@@ -1,22 +1,38 @@
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { UnauthorizedError } from '../domain/errors';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'CHAVE_SECRETA_JWT';
+function extractBearerToken(header: string | undefined): string | null {
+    if (!header) return null;
+    const [scheme, token] = header.split(' ');
+    return scheme === 'Bearer' && token ? token : null;
+}
 
-export function ensureAuthenticated(req: Request, res: Response, next: NextFunction) {
-    const authHeader = req.headers.authorization;
+/** Cria o middleware que valida o JWT e anexa `req.userId`. */
+export function createEnsureAuthenticated(jwtSecret: string): RequestHandler {
+    return function ensureAuthenticated(req: Request, _res: Response, next: NextFunction) {
+        const token = extractBearerToken(req.headers.authorization);
+        if (!token) {
+            return next(new UnauthorizedError('Token não informado.'));
+        }
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ message: 'Token não informado.' });
+        try {
+            const payload = jwt.verify(token, jwtSecret);
+            if (typeof payload === 'string' || typeof payload.sub !== 'string' || !payload.sub) {
+                return next(new UnauthorizedError('Token inválido ou expirado.'));
+            }
+            req.userId = payload.sub;
+            return next();
+        } catch {
+            return next(new UnauthorizedError('Token inválido ou expirado.'));
+        }
+    };
+}
+
+/** Lê o usuário autenticado; falha explicitamente se a rota não passou pelo middleware. */
+export function getAuthenticatedUserId(req: Request): string {
+    if (!req.userId) {
+        throw new UnauthorizedError();
     }
-
-    const token = authHeader.split(' ')[1];
-
-    try {
-        const payload = jwt.verify(token, JWT_SECRET) as { sub: string };
-        (req as any).userId = payload.sub;
-        return next();
-    } catch {
-        return res.status(401).json({ message: 'Token inválido ou expirado.' });
-    }
+    return req.userId;
 }

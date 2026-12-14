@@ -1,19 +1,15 @@
-import { useEffect, useState } from 'react';
-import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { api } from '../services/api';
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, type TooltipContentProps } from 'recharts';
+import type { CategoryBreakdown } from '../types/finance';
 import { formatCurrency } from '../utils/formatters';
-
-interface CategoryBreakdown {
-  category: string;
-  total: number;
-  percentage: number;
-}
+import { ChartTooltip } from './ui/ChartTooltip';
+import { EmptyState } from './ui/EmptyState';
+import { Badge, Panel } from './ui/Panel';
 
 interface CategoryPieChartProps {
-  refreshKey: number;
+  data: CategoryBreakdown[];
 }
 
-const COLORS = [
+const CATEGORY_COLORS = [
   '#6366f1', // Indigo
   '#10b981', // Emerald
   '#f43f5e', // Rose
@@ -24,94 +20,82 @@ const COLORS = [
   '#14b8a6', // Teal
 ];
 
-function CustomPieTooltip({ active, payload }: any) {
-  if (active && payload && payload.length) {
-    const data = payload[0];
-    return (
-      <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-sm border border-slate-800 text-white px-3.5 py-2 rounded-xl shadow-xl text-xs space-y-1">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-200">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: data.payload.fill }} />
-          <span>{data.name}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 text-slate-300">
-          <span>Total:</span>
-          <span className="font-bold text-white tabular-nums">{formatCurrency(Number(data.value))}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 text-slate-400 text-[11px]">
-          <span>Representação:</span>
-          <span className="font-medium text-indigo-300">{data.payload.percentage}%</span>
-        </div>
-      </div>
-    );
-  }
-  return null;
+const colorAt = (index: number) => CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+
+function formatPercentage(value: number): string {
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 }
 
-export function CategoryPieChart({ refreshKey }: CategoryPieChartProps) {
-  const [data, setData] = useState<CategoryBreakdown[]>([]);
+function PieTooltip({ active, payload, data }: Partial<TooltipContentProps> & { data: CategoryBreakdown[] }) {
+  if (!active || !payload?.length) return null;
+  const name = String(payload[0].name);
+  const index = data.findIndex((d) => d.category === name);
+  if (index === -1) return null;
+  return (
+    <ChartTooltip
+      title={name}
+      rows={[
+        { label: 'Total', value: formatCurrency(data[index].total), color: colorAt(index) },
+        { label: 'Representação', value: formatPercentage(data[index].percentage) },
+      ]}
+    />
+  );
+}
 
-  useEffect(() => {
-    api.get('/dashboard/categories').then((res) => setData(res.data));
-  }, [refreshKey]);
-
-  if (data.length === 0) {
+function legendFormatter(data: CategoryBreakdown[]) {
+  return function formatLegend(value: string) {
+    const percentage = data.find((d) => d.category === value)?.percentage ?? 0;
     return (
-      <div className="rounded-2xl bg-white dark:bg-slate-900/90 p-6 shadow-sm border border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Despesas por Categoria</h2>
-          <span className="text-xs text-slate-400 dark:text-slate-500">Distribuição</span>
-        </div>
-        <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-12">Nenhuma despesa registrada ainda.</p>
-      </div>
+      <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+        {value}{' '}
+        <span className="text-slate-400 dark:text-slate-500 font-normal">({formatPercentage(percentage)})</span>
+      </span>
     );
-  }
+  };
+}
+
+export function CategoryPieChart({ data }: CategoryPieChartProps) {
+  const description = data.map((d) => `${d.category}: ${formatPercentage(d.percentage)}`).join('; ');
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900/90 p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 hover:shadow-md transition-all">
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Despesas por Categoria</h2>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Distribuição percentual de saídas</p>
-        </div>
-        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
-          Distribuição
-        </span>
-      </div>
-
-      <ResponsiveContainer width="100%" height={260}>
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="total"
-            nameKey="category"
-            cx="50%"
-            cy="50%"
-            innerRadius={65}
-            outerRadius={95}
-            paddingAngle={4}
-            strokeWidth={0}
-          >
-            {data.map((_, index) => (
-              <Cell
-                key={`cell-${index}`}
-                fill={COLORS[index % COLORS.length]}
-                className="transition-all hover:opacity-80 cursor-pointer"
+    <Panel
+      title="Despesas por Categoria"
+      subtitle="Distribuição percentual de saídas"
+      actions={<Badge>Distribuição</Badge>}
+      titleId="categories-title"
+    >
+      {data.length === 0 ? (
+        <EmptyState title="Nenhuma despesa registrada ainda." />
+      ) : (
+        <figure aria-label={`Gráfico de despesas por categoria. ${description}`} className="m-0">
+          <ResponsiveContainer width="100%" height={260} initialDimension={{ width: 520, height: 260 }}>
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="total"
+                nameKey="category"
+                cx="50%"
+                cy="50%"
+                innerRadius={65}
+                outerRadius={95}
+                paddingAngle={4}
+                strokeWidth={0}
+              >
+                {data.map((entry, index) => (
+                  <Cell key={entry.category} fill={colorAt(index)} className="transition-all hover:opacity-80 cursor-pointer" />
+                ))}
+              </Pie>
+              <Tooltip content={<PieTooltip data={data} />} />
+              <Legend
+                formatter={legendFormatter(data)}
+                iconType="circle"
+                iconSize={8}
+                wrapperStyle={{ paddingTop: '8px' }}
               />
-            ))}
-          </Pie>
-          <Tooltip content={<CustomPieTooltip />} />
-          <Legend
-            formatter={(value, entry: any) => (
-              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                {value} <span className="text-slate-400 dark:text-slate-500 font-normal">({entry.payload.percentage}%)</span>
-              </span>
-            )}
-            iconType="circle"
-            iconSize={8}
-            wrapperStyle={{ paddingTop: '8px' }}
-          />
-        </PieChart>
-      </ResponsiveContainer>
-    </div>
+            </PieChart>
+          </ResponsiveContainer>
+        </figure>
+      )}
+    </Panel>
   );
 }

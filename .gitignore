@@ -19,3 +19,7 @@ dev.db
 .windsurf/
 skills-lock.json
 *skill*.md
+
+# Build / coverage
+dist/
+coverage/

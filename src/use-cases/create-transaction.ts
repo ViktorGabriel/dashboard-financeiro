@@ -1,24 +1,18 @@
-import { CreateTransactionDTO, Transaction } from "../domain/transaction"
-import { ITransactionRepository } from "../repositories/transaction-repository";
+import { Transaction } from '../domain/transaction';
+import { parseCreateTransactionInput } from '../domain/validation';
+import { ITransactionRepository } from '../repositories/i-transaction-repository';
+
+export interface CreateTransactionRequest {
+    userId: string;
+    /** Corpo bruto recebido; é validado e normalizado aqui. */
+    data: unknown;
+}
 
 export class CreateTransactionUseCase {
-    constructor(private repository: ITransactionRepository) { }
+    constructor(private readonly repository: ITransactionRepository) {}
 
-    async execute(dto: CreateTransactionDTO): Promise<Transaction> {
-       if (!dto.description.trim()) {
-            throw new Error("Descrição não pode ser vazia!")
-       }
-
-       if(dto.amount <= 0) {
-        throw new Error("Valor deve ser maior que 0!")
-       }
-
-       if(!Number.isInteger(dto.amount)){
-        throw new Error("O valor deve ser um número inteiro em centavos.")
-       }
-
-       const transaction = await this.repository.create(dto)
-
-       return transaction
+    async execute({ userId, data }: CreateTransactionRequest): Promise<Transaction> {
+        const input = parseCreateTransactionInput(data);
+        return this.repository.create({ ...input, userId });
     }
 }

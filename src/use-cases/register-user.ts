@@ -1,19 +1,26 @@
-import bcrypt from 'bcryptjs';
+import { hash } from 'bcryptjs';
+import { ConflictError } from '../domain/errors';
+import { User } from '../domain/user';
+import { parseRegisterInput } from '../domain/validation';
 import { IUserRepository } from '../repositories/i-user-repository';
-import { CreateUserDTO } from '../domain/user';
+
+export const PASSWORD_HASH_ROUNDS = 10;
 
 export class RegisterUserUseCase {
-    constructor(private userRepository: IUserRepository) {}
+    constructor(
+        private readonly userRepository: IUserRepository,
+        private readonly hashRounds: number = PASSWORD_HASH_ROUNDS,
+    ) {}
 
-    async execute(dto: CreateUserDTO) {
+    async execute(data: unknown): Promise<User> {
+        const dto = parseRegisterInput(data);
+
         const existing = await this.userRepository.findByEmail(dto.email);
         if (existing) {
-            throw new Error('E-mail já cadastrado.');
+            throw new ConflictError('E-mail já cadastrado.');
         }
 
-        const passwordHash = await bcrypt.hash(dto.password, 8);
-        const user = await this.userRepository.create(dto, passwordHash);
-
-        return user;
+        const passwordHash = await hash(dto.password, this.hashRounds);
+        return this.userRepository.create(dto, passwordHash);
     }
 }
